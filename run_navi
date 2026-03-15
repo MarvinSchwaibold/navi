@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+#
+# run_navi — Install and launch the Navi companion extension for Pi
+#
+# Usage:
+#   ./run_navi          Install extension + launch Pi with Navi
+#   ./run_navi --install-only   Just install, don't launch
+#   ./run_navi --uninstall      Remove the extension
+#
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+INSTALL_DIR="$HOME/.pi/extensions/navi"
+
+EXT_FILES=(
+  types.ts
+  moods.ts
+  particles.ts
+  state.ts
+  headlines.ts
+  navi-component.ts
+  index.ts
+)
+
+info()  { printf '\033[1;34m▸\033[0m %s\n' "$*"; }
+ok()    { printf '\033[1;32m✓\033[0m %s\n' "$*"; }
+err()   { printf '\033[1;31m✗\033[0m %s\n' "$*" >&2; }
+
+install() {
+  # Check that pi is available
+  if ! command -v pi &>/dev/null; then
+    err "Pi not found in PATH. Install Pi first: https://github.com/mariozechner/pi"
+    exit 1
+  fi
+
+  # Verify source files exist
+  for f in "${EXT_FILES[@]}"; do
+    if [[ ! -f "$SCRIPT_DIR/$f" ]]; then
+      err "Missing source file: $f"
+      exit 1
+    fi
+  done
+
+  # Create extension directory
+  mkdir -p "$INSTALL_DIR"
+
+  # Copy files
+  info "Installing Navi to $INSTALL_DIR"
+  for f in "${EXT_FILES[@]}"; do
+    cp "$SCRIPT_DIR/$f" "$INSTALL_DIR/$f"
+  done
+
+  ok "Navi installed (${#EXT_FILES[@]} files)"
+}
+
+uninstall() {
+  if [[ -d "$INSTALL_DIR" ]]; then
+    rm -rf "$INSTALL_DIR"
+    ok "Navi uninstalled from $INSTALL_DIR"
+  else
+    info "Nothing to uninstall — $INSTALL_DIR does not exist"
+  fi
+}
+
+case "${1:-}" in
+  --uninstall)
+    uninstall
+    exit 0
+    ;;
+  --install-only)
+    install
+    exit 0
+    ;;
+  --help|-h)
+    head -8 "$0" | tail -5
+    exit 0
+    ;;
+esac
+
+# Default: install + launch
+install
+echo
+info "Launching Pi with Navi…"
+info "  /navi to toggle · XP tracks in footer · headlines rotate every 8s"
+echo
+exec pi -e "$INSTALL_DIR/index.ts" "$@"
